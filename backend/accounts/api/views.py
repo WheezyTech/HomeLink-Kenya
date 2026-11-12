@@ -37,6 +37,8 @@ from .serializers import (
     ResetPasswordSerializer,
     VerifyOTPSerializer,
     AgentSerializer,
+    AdminUserSerializer,
+    AdminUserRoleSerializer,
 )
 from rest_framework_simplejwt.tokens import RefreshToken
 from django.contrib.auth import update_session_auth_hash
@@ -51,6 +53,7 @@ from accounts.services.verification import (
 from rest_framework.permissions import IsAdminUser
 
 from accounts.services.kra import KRAService
+from accounts.api.permissions import IsPlatformAdministrator
 
 class RegisterAPIView(APIView):
     permission_classes = [AllowAny]
@@ -1217,4 +1220,102 @@ class KRAVerificationAPIView(APIView):
                 ),
             },
             status=status.HTTP_200_OK,
+        )
+
+
+class AdminUserListCreateAPIView(APIView):
+    permission_classes = [IsPlatformAdministrator]
+
+    def get(self, request):
+        users = User.objects.only(
+            "id",
+            "first_name",
+            "last_name",
+            "username",
+            "email",
+            "phone",
+            "role",
+            "county",
+            "company_name",
+            "office_address",
+            "is_verified",
+        ).order_by("last_name", "first_name", "email")
+        serializer = AdminUserSerializer(users, many=True)
+        return api_response(
+            True,
+            "Users retrieved successfully.",
+            serializer.data,
+        )
+
+    def post(self, request):
+        serializer = AdminUserSerializer(
+            data=request.data,
+            context={"request": request},
+        )
+        if not serializer.is_valid():
+            return api_response(
+                False,
+                "User creation failed.",
+                serializer.errors,
+                400,
+            )
+
+        user = serializer.save()
+        return api_response(
+            True,
+            "User created. Email and phone verification are required before login.",
+            AdminUserSerializer(user).data,
+            201,
+        )
+
+
+class AdminUserRoleAPIView(APIView):
+    permission_classes = [IsPlatformAdministrator]
+
+    def patch(self, request, pk):
+        user = get_object_or_404(User, pk=pk)
+
+        if (
+            request.user.role == User.Roles.PLATFORM_ADMIN
+            and user.role == User.Roles.SUPER_ADMIN
+        ):
+            return api_response(
+                False,
+                "Platform Admins cannot modify Super Admin accounts.",
+                None,
+                403,
+            )
+
+        serializer = AdminUserRoleSerializer(
+            user,
+            data=request.data,
+            partial=True,
+            context={"request": request},
+        )
+        if not serializer.is_valid():
+            return api_response(
+                False,
+                "Role update failed.",
+                serializer.errors,
+                400,
+            )
+
+        new_role = serializer.validated_data["role"]
+        if (
+            user.role == User.Roles.SUPER_ADMIN
+            and new_role != User.Roles.SUPER_ADMIN
+            and User.objects.filter(role=User.Roles.SUPER_ADMIN).count() <= 1
+        ):
+            return api_response(
+                False,
+                "The last Super Admin cannot be demoted.",
+                None,
+                400,
+            )
+
+        serializer.save()
+        return api_response(
+            True,
+            "User role updated successfully.",
+            AdminUserSerializer(user).data,
         )

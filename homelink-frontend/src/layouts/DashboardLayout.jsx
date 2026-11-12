@@ -14,13 +14,13 @@ import {
     FaFileAlt,
 } from "react-icons/fa";
 
-import { useAuth } from "../context/AuthContext";
+import { getRoleLabel, normalizeRole, useAuth } from "../context/AuthContext";
 import "../styles/dashboard-layout.css";
 
 function DashboardLayout({ children }) {
     const location = useLocation();
     const { user, logout } = useAuth();
-    const role = user?.role?.toUpperCase();
+    const role = normalizeRole(user?.role);
 
     const commonItems = [
         { name: "Notifications", icon: <FaBell />, path: "/dashboard/notifications" },
@@ -96,7 +96,7 @@ function DashboardLayout({ children }) {
                     )}
                     <div>
                         <strong>{user?.first_name || "User"}</strong>
-                        <small>{role || "USER"}</small>
+                        <small>{getRoleLabel(role) || "USER"}</small>
                     </div>
                 </div>
 

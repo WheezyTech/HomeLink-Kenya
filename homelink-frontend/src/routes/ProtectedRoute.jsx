@@ -1,5 +1,5 @@
 import { Navigate } from "react-router-dom";
-import { useAuth } from "../context/AuthContext";
+import { normalizeRole, useAuth } from "../context/AuthContext";
 
 
 function ProtectedRoute({ children, roles = [] }) {
@@ -10,7 +10,7 @@ function ProtectedRoute({ children, roles = [] }) {
         loading
     } = useAuth();
 
-    const normalizedRole = user?.role?.toUpperCase();
+    const normalizedRole = normalizeRole(user?.role);
 
 
 

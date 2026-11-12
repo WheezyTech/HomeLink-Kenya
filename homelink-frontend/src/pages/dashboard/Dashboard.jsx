@@ -7,7 +7,7 @@ import SubscriptionCard from "../../components/dashboard/SubscriptionCard";
 import dashboardService from "../../services/dashboardService";
 import "../../styles/dashboard.css";
 import { Link } from "react-router-dom";
-import { useAuth } from "../../context/AuthContext";
+import { normalizeRole, useAuth } from "../../context/AuthContext";
 import TenantDashboard from "./TenantDashboard";
 import LandlordDashboard from "./LandlordDashboard";
 import AgentDashboard from "./AgentDashboard";
@@ -26,7 +26,7 @@ function Dashboard() {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
 
-    const normalizedRole = user?.role?.toUpperCase();
+    const normalizedRole = normalizeRole(user?.role);
 
     if (normalizedRole === "TENANT") {
         return <TenantDashboard />;

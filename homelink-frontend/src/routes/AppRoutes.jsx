@@ -49,7 +49,7 @@ import RentPaymentModal from "../pages/tenant/RentPaymentModal";
 import PaymentHistory from "../pages/tenant/PaymentHistory";
 import LeaseDetails from "../pages/tenant/LeaseDetails";
 import RentalPassport from "../pages/dashboard/RentalPassport";
-import { useAuth } from "../context/AuthContext";
+import { normalizeRole, useAuth } from "../context/AuthContext";
 import PrivacyPolicy from "../pages/legal/PrivacyPolicy";
 import TermsAndConditions from "../pages/legal/TermsAndConditions";
 import ContactPage from "../pages/legal/ContactPage";
@@ -65,7 +65,7 @@ import MyRequestsPage from "../pages/legal/MyRequestsPage";
 
 function BookingsByRole() {
     const { user } = useAuth();
-    const role = user?.role?.toUpperCase();
+    const role = normalizeRole(user?.role);
 
     return role === "LANDLORD" || role === "AGENT"
         ? <ManageBookings />

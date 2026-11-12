@@ -13,11 +13,11 @@ import {
     FaFileContract,
 } from "react-icons/fa";
 
-import { useAuth } from "../../context/AuthContext";
+import { normalizeRole, useAuth } from "../../context/AuthContext";
 
 function Sidebar() {
     const { user } = useAuth();
-    const userRole = user?.role?.toUpperCase();
+    const userRole = normalizeRole(user?.role);
 
     const menuItems = [
         {

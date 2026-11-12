@@ -13,10 +13,20 @@ from .managers import UserManager
 class User(AbstractUser):
 
     class Roles(models.TextChoices):
+        SUPER_ADMIN = "SUPER_ADMIN", "Super Admin"
+        PLATFORM_ADMIN = "PLATFORM_ADMIN", "Platform Admin"
         TENANT = "TENANT", "Tenant"
         LANDLORD = "LANDLORD", "Landlord"
         AGENT = "AGENT", "Agent"
-        ADMIN = "ADMIN", "Admin"
+        POLICE_OFFICER = "POLICE_OFFICER", "Police Officer"
+        DCI_OFFICER = "DCI_OFFICER", "DCI Officer"
+        ODPC_OFFICER = "ODPC_OFFICER", "ODPC Officer"
+        COUNTY_OFFICER = "COUNTY_OFFICER", "County Officer"
+        LAND_ADMINISTRATION_OFFICER = (
+            "LAND_ADMINISTRATION_OFFICER",
+            "Land Administration Officer",
+        )
+        AGENCY_ADMINISTRATOR = "AGENCY_ADMINISTRATOR", "Agency Administrator"
 
     id = models.UUIDField(
         primary_key=True,
@@ -41,7 +51,7 @@ class User(AbstractUser):
     )
 
     role = models.CharField(
-        max_length=20,
+        max_length=32,
         choices=Roles.choices,
         default=Roles.TENANT
     )

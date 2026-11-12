@@ -19,6 +19,8 @@ from .views import (
     AgentViewSet,
     AgentProfileViewSet,
     KRAVerificationAPIView,
+    AdminUserListCreateAPIView,
+    AdminUserRoleAPIView,
 )
 
 urlpatterns = [
@@ -101,5 +103,15 @@ urlpatterns = [
         "kra/verify/",
         KRAVerificationAPIView.as_view(),
         name="kra-verify",
+    ),
+    path(
+        "admin/users/",
+        AdminUserListCreateAPIView.as_view(),
+        name="admin-users",
+    ),
+    path(
+        "admin/users/<uuid:pk>/role/",
+        AdminUserRoleAPIView.as_view(),
+        name="admin-user-role",
     ),
 ]

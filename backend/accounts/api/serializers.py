@@ -1,9 +1,15 @@
 from django.contrib.auth.password_validation import validate_password
 from rest_framework import serializers
+from django.db import transaction
 
 from accounts.models import User
 from django.contrib.auth import authenticate
 from accounts.services.phone import normalize_kenyan_phone
+from accounts.services.verification import (
+    create_email_verification,
+    create_phone_otp,
+)
+from accounts.api.permissions import can_assign_role
 from properties.api.serializers import PropertySerializer
 from accounts.models import UserVerification
 
@@ -46,6 +52,19 @@ class RegisterSerializer(serializers.ModelSerializer):
                 "validators": [validate_password],
             }
         }
+
+    def validate_role(self, value):
+        self_registrable_roles = (
+            User.Roles.TENANT,
+            User.Roles.LANDLORD,
+            User.Roles.AGENT,
+        )
+        if value not in self_registrable_roles:
+            raise serializers.ValidationError(
+                "This role must be assigned by an administrator."
+            )
+
+        return value
 
     def validate(self, attrs):
         if attrs["password"] != attrs["confirm_password"]:
@@ -272,6 +291,86 @@ class ProfileSerializer(serializers.ModelSerializer):
                 "Phone number already exists."
             )
 
+        return value
+
+
+class AdminUserSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = User
+        fields = (
+            "id",
+            "first_name",
+            "last_name",
+            "username",
+            "email",
+            "phone",
+            "role",
+            "county",
+            "company_name",
+            "office_address",
+            "is_verified",
+        )
+        read_only_fields = ("id", "is_verified")
+
+    def validate_role(self, value):
+        if not can_assign_role(self.context["request"].user, value):
+            raise serializers.ValidationError(
+                "Only a Super Admin may assign the Super Admin role."
+            )
+        return value
+
+    def validate_email(self, value):
+        normalized_email = value.lower()
+        queryset = User.objects.filter(email__iexact=normalized_email)
+        if self.instance:
+            queryset = queryset.exclude(pk=self.instance.pk)
+        if queryset.exists():
+            raise serializers.ValidationError("Email already exists.")
+        return normalized_email
+
+    def validate_phone(self, value):
+        phone = normalize_kenyan_phone(value)
+        if not phone:
+            raise serializers.ValidationError(
+                "Enter a valid Kenyan phone number."
+            )
+        queryset = User.objects.filter(phone=phone)
+        if self.instance:
+            queryset = queryset.exclude(pk=self.instance.pk)
+        if queryset.exists():
+            raise serializers.ValidationError("Phone number already exists.")
+        return phone
+
+    def validate_username(self, value):
+        queryset = User.objects.filter(username__iexact=value)
+        if self.instance:
+            queryset = queryset.exclude(pk=self.instance.pk)
+        if queryset.exists():
+            raise serializers.ValidationError("Username already exists.")
+        return value
+
+    @transaction.atomic
+    def create(self, validated_data):
+        user = User.objects.create_user(
+            password=None,
+            email=validated_data.pop("email"),
+            **validated_data,
+        )
+        create_email_verification(user)
+        create_phone_otp(user)
+        return user
+
+
+class AdminUserRoleSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = User
+        fields = ("role",)
+
+    def validate_role(self, value):
+        if not can_assign_role(self.context["request"].user, value):
+            raise serializers.ValidationError(
+                "Only a Super Admin may assign the Super Admin role."
+            )
         return value
 
 class ChangePasswordSerializer(serializers.Serializer):
