@@ -55,6 +55,14 @@ from rest_framework.permissions import IsAdminUser
 from accounts.services.kra import KRAService
 from accounts.api.permissions import IsPlatformAdministrator
 
+
+PASSWORD_RESET_ALLOWED_ROLES = (
+    User.Roles.TENANT,
+    User.Roles.LANDLORD,
+    User.Roles.AGENT,
+)
+
+
 class RegisterAPIView(APIView):
     permission_classes = [AllowAny]
     parser_classes = [MultiPartParser, FormParser]
@@ -541,6 +549,11 @@ class LoginAPIView(APIView):
             user.save(update_fields=["is_online", "last_seen"])
 
             refresh = RefreshToken.for_user(user)
+            from services.models import ServiceProvider
+
+            provider_id = ServiceProvider.objects.filter(
+                user=user
+            ).values_list("id", flat=True).first()
 
             return api_response(
                 True,
@@ -558,6 +571,8 @@ class LoginAPIView(APIView):
                         "email": user.email,
                         "phone": user.phone,
                         "role": user.role,
+                        "is_service_provider": provider_id is not None,
+                        "service_provider_id": str(provider_id) if provider_id else None,
                     },
                 },
                 200,
@@ -769,6 +784,14 @@ class ForgotPasswordAPIView(APIView):
                 200
             )
 
+        if user.role not in PASSWORD_RESET_ALLOWED_ROLES:
+            return api_response(
+                True,
+                "If an account exists with this email, an OTP has been sent.",
+                None,
+                200,
+            )
+
         otp = PasswordResetOTP.generate(user)
 
         send_mail(
@@ -823,6 +846,14 @@ class VerifyOTPAPIView(APIView):
                 "Invalid OTP.",
                 None,
                 400
+            )
+
+        if user.role not in PASSWORD_RESET_ALLOWED_ROLES:
+            return api_response(
+                False,
+                "Invalid OTP.",
+                None,
+                400,
             )
 
         otp = PasswordResetOTP.objects.filter(
@@ -887,6 +918,14 @@ class ResetPasswordAPIView(APIView):
                 "Invalid reset request.",
                 None,
                 400
+            )
+
+        if user.role not in PASSWORD_RESET_ALLOWED_ROLES:
+            return api_response(
+                False,
+                "Invalid reset request.",
+                None,
+                400,
             )
 
         otp = PasswordResetOTP.objects.filter(

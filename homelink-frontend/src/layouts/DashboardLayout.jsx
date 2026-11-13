@@ -1,26 +1,46 @@
+import { useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import {
-    FaTachometerAlt,
-    FaHome,
-    FaCalendarAlt,
-    FaMoneyBillWave,
-    FaChartBar,
     FaBell,
-    FaUser,
+    FaBuilding,
+    FaCalendarAlt,
+    FaChartBar,
+    FaChevronRight,
+    FaClipboardList,
     FaCog,
-    FaSignOutAlt,
-    FaPlus,
-    FaIdCard,
+    FaCreditCard,
     FaFileAlt,
+    FaHome,
+    FaIdCard,
+    FaPlus,
+    FaSignOutAlt,
+    FaUser,
+    FaBars,
 } from "react-icons/fa";
 
-import { getRoleLabel, normalizeRole, useAuth } from "../context/AuthContext";
+import {
+    getRoleLabel,
+    normalizeRole,
+    USER_ROLE_GROUPS,
+    useAuth,
+} from "../context/AuthContext";
+import { INSTITUTIONAL_SIDEBARS } from "../config/institutionalDashboard";
 import "../styles/dashboard-layout.css";
 
 function DashboardLayout({ children }) {
     const location = useLocation();
     const { user, logout } = useAuth();
+    const [sidebarOpen, setSidebarOpen] = useState(false);
     const role = normalizeRole(user?.role);
+    const isInstitutional = USER_ROLE_GROUPS.GOVERNMENT_AND_REGULATORY_USERS.includes(role);
+    const isServiceProvider = user?.is_service_provider === true;
+    const firstName = user?.first_name || "User";
+    const fullName = [user?.first_name, user?.last_name].filter(Boolean).join(" ") || "HomeLink user";
+    const initials = fullName
+        .split(/\s+/)
+        .slice(0, 2)
+        .map((part) => part.charAt(0).toUpperCase())
+        .join("");
 
     const commonItems = [
         { name: "Notifications", icon: <FaBell />, path: "/dashboard/notifications" },
@@ -33,94 +53,182 @@ function DashboardLayout({ children }) {
         { name: "My Applications", icon: <FaFileAlt />, path: "/dashboard/bookings" },
         { name: "My Bookings", icon: <FaCalendarAlt />, path: "/dashboard/bookings" },
         { name: "My Lease", icon: <FaIdCard />, path: "/tenant/my-rentals" },
-        { name: "Rent Payments", icon: <FaMoneyBillWave />, path: "/tenant/my-rentals" },
-        { name: "Payment History", icon: <FaMoneyBillWave />, path: "/tenant/my-rentals" },
+        { name: "Rent Payments", icon: <FaCreditCard />, path: "/tenant/my-rentals" },
     ];
 
     const landlordItems = [
-        { name: "My Properties", icon: <FaHome />, path: "/dashboard/my-properties" },
+        { name: "My Properties", icon: <FaBuilding />, path: "/dashboard/my-properties" },
         { name: "Add Property", icon: <FaPlus />, path: "/properties/add" },
-        { name: "Tenants", icon: <FaUser />, path: "/dashboard/manage-bookings" },
-        { name: "Leases", icon: <FaIdCard />, path: "/dashboard/manage-bookings" },
-        { name: "Rent Collection", icon: <FaMoneyBillWave />, path: "/dashboard/payments" },
-        { name: "Payments", icon: <FaMoneyBillWave />, path: "/dashboard/payments" },
-        { name: "Bookings", icon: <FaCalendarAlt />, path: "/dashboard/bookings" },
+        { name: "Tenants & Bookings", icon: <FaCalendarAlt />, path: "/dashboard/manage-bookings" },
+        { name: "Leases", icon: <FaIdCard />, path: "/dashboard/leases" },
+        { name: "Payments", icon: <FaCreditCard />, path: "/dashboard/payments" },
         { name: "Analytics", icon: <FaChartBar />, path: "/dashboard/analytics" },
     ];
 
     const agentItems = [
-        { name: "My Listings", icon: <FaHome />, path: "/dashboard/my-properties" },
+        { name: "My Listings", icon: <FaBuilding />, path: "/dashboard/my-properties" },
         { name: "Add Property", icon: <FaPlus />, path: "/properties/add" },
-        { name: "Clients", icon: <FaUser />, path: "/dashboard/manage-bookings" },
-        { name: "Applications", icon: <FaFileAlt />, path: "/dashboard/bookings" },
-        { name: "Bookings", icon: <FaCalendarAlt />, path: "/dashboard/bookings" },
+        { name: "Clients & Bookings", icon: <FaCalendarAlt />, path: "/dashboard/manage-bookings" },
         { name: "Analytics", icon: <FaChartBar />, path: "/dashboard/analytics" },
-        { name: "Commissions", icon: <FaMoneyBillWave />, path: "/dashboard/payments" },
+        { name: "Payments", icon: <FaCreditCard />, path: "/dashboard/payments" },
+    ];
+
+    const serviceProviderItems = [
+        { name: "My Services", icon: <FaBuilding />, path: "/services/provider/dashboard" },
+        { name: "Add Service", icon: <FaPlus />, path: "/services/provider/listings/new" },
+        { name: "Service Requests", icon: <FaCalendarAlt />, path: "/services/provider/requests" },
+        { name: "Public Profile", icon: <FaUser />, path: user?.service_provider_id ? `/services/providers/${user.service_provider_id}` : "/services/provider/dashboard" },
     ];
 
     const dashboardItem = {
-        name: role === "TENANT" ? "Home" : "Dashboard",
-        icon: <FaTachometerAlt />,
-        path: "/dashboard",
+        name: role === "TENANT" && !isServiceProvider ? "Home" : "Dashboard",
+        icon: <FaHome />,
+        path: isServiceProvider ? "/services/provider/dashboard" : "/dashboard",
     };
 
-    const roleItems = role === "TENANT"
-        ? tenantItems
-        : role === "LANDLORD"
-            ? landlordItems
-            : role === "AGENT"
-                ? agentItems
-                : [];
+    const roleItems = isServiceProvider
+        ? serviceProviderItems
+        : isInstitutional
+        ? INSTITUTIONAL_SIDEBARS[role] || []
+        : role === "TENANT"
+            ? tenantItems
+            : role === "LANDLORD"
+                ? landlordItems
+                : role === "AGENT"
+                    ? agentItems
+                    : [];
 
-    const menuItems = [dashboardItem, ...roleItems, ...commonItems];
+    const workspaceItems = [dashboardItem, ...roleItems];
+    const accountItems = isInstitutional ? [] : commonItems;
+    const activeItem = [...workspaceItems, ...accountItems].find((item) =>
+        item.path === location.pathname
+        || (item.path !== "/dashboard" && location.pathname.startsWith(item.path))
+    );
+    const currentPage = activeItem?.name || "Workspace";
+
+    const renderNavigationItem = (item) => {
+        const isActive = item.path === location.pathname
+            || (item.path !== "/dashboard" && location.pathname.startsWith(item.path));
+
+        return (
+            <li key={`${item.name}-${item.path}`}>
+                <Link
+                    to={item.path}
+                    className={isActive ? "is-active" : ""}
+                    aria-current={isActive ? "page" : undefined}
+                    onClick={() => setSidebarOpen(false)}
+                >
+                    <span className="dashboard-nav-icon">{item.icon}</span>
+                    <span>{item.name}</span>
+                </Link>
+            </li>
+        );
+    };
 
     return (
         <div className="dashboard-wrapper">
-            <aside className="sidebar">
-                <Link to="/" className="logo text-decoration-none">
-                    HomeLink
+            {sidebarOpen && (
+                <button
+                    className="dashboard-sidebar-overlay"
+                    type="button"
+                    aria-label="Close navigation menu"
+                    onClick={() => setSidebarOpen(false)}
+                />
+            )}
+
+            <aside className={`sidebar${sidebarOpen ? " is-open" : ""}`}>
+                <Link to="/" className="dashboard-brand text-decoration-none">
+                    <span className="dashboard-brand-mark"><FaHome /></span>
+                    <span className="dashboard-brand-copy">
+                        <strong>HomeLink</strong>
+                        <small>KENYA · PROPERTY</small>
+                    </span>
                 </Link>
 
-                <div className="sidebar-user">
-                    {user?.profile_photo ? (
-                        <img
-                            src={user.profile_photo}
-                            alt="Profile"
-                            className="sidebar-avatar"
-                            style={{ objectFit: "cover" }}
-                        />
-                    ) : (
-                        <div className="sidebar-avatar">
-                            {user?.first_name?.charAt(0) || "U"}
-                        </div>
+                <nav
+                    id="dashboard-navigation"
+                    className="dashboard-navigation"
+                    aria-label="Dashboard navigation"
+                >
+                    <p className="dashboard-nav-label">Workspace</p>
+                    <ul>{workspaceItems.map(renderNavigationItem)}</ul>
+
+                    {accountItems.length > 0 && (
+                        <>
+                            <p className="dashboard-nav-label dashboard-nav-label--account">Account</p>
+                            <ul>{accountItems.map(renderNavigationItem)}</ul>
+                        </>
                     )}
-                    <div>
-                        <strong>{user?.first_name || "User"}</strong>
-                        <small>{getRoleLabel(role) || "USER"}</small>
-                    </div>
+                </nav>
+
+                <div className="dashboard-sidebar-footer">
+                    <Link
+                        to="/dashboard/profile"
+                        className="dashboard-sidebar-user"
+                        onClick={() => setSidebarOpen(false)}
+                    >
+                        {user?.profile_photo ? (
+                            <img src={user.profile_photo} alt="" className="dashboard-avatar" />
+                        ) : (
+                            <span className="dashboard-avatar dashboard-avatar--initials">{initials}</span>
+                        )}
+                        <span className="dashboard-sidebar-user-copy">
+                            <strong>{fullName}</strong>
+                            <small>{getRoleLabel(role) || "HomeLink user"}</small>
+                        </span>
+                    </Link>
+                    <button className="dashboard-logout" type="button" onClick={logout}>
+                        <FaSignOutAlt />
+                        <span>Sign out</span>
+                    </button>
                 </div>
-
-                <ul>
-                    {menuItems.map((item) => (
-                        <li
-                            key={`${item.name}-${item.path}`}
-                            className={location.pathname === item.path ? "active" : ""}
-                        >
-                            <Link to={item.path}>
-                                {item.icon}
-                                <span>{item.name}</span>
-                            </Link>
-                        </li>
-                    ))}
-                </ul>
-
-                <button className="logout-btn" onClick={logout}>
-                    <FaSignOutAlt />
-                    <span>Logout</span>
-                </button>
             </aside>
 
-            <main className="dashboard-content">{children}</main>
+            <div className="dashboard-main">
+                <header className="dashboard-topbar">
+                    <div className="dashboard-topbar-leading">
+                        <button
+                            className="dashboard-menu-toggle"
+                            type="button"
+                            aria-label="Open navigation menu"
+                            aria-expanded={sidebarOpen}
+                            aria-controls="dashboard-navigation"
+                            onClick={() => setSidebarOpen(true)}
+                        >
+                            <FaBars />
+                        </button>
+                        <div className="dashboard-breadcrumb">
+                            <span>Workspace</span>
+                            <FaChevronRight aria-hidden="true" />
+                            <strong>{currentPage}</strong>
+                        </div>
+                    </div>
+
+                    <div className="dashboard-topbar-actions">
+                        <Link
+                            className="dashboard-notification-link"
+                            to="/dashboard/notifications"
+                            aria-label="View notifications"
+                        >
+                            <FaBell />
+                        </Link>
+                        <span className="dashboard-topbar-divider" aria-hidden="true" />
+                        <Link className="dashboard-topbar-user" to="/dashboard/profile">
+                            {user?.profile_photo ? (
+                                <img src={user.profile_photo} alt="" className="dashboard-avatar" />
+                            ) : (
+                                <span className="dashboard-avatar dashboard-avatar--initials">{initials}</span>
+                            )}
+                            <span className="dashboard-topbar-user-copy">
+                                <strong>{firstName}</strong>
+                                <small>{getRoleLabel(role) || "HomeLink user"}</small>
+                            </span>
+                        </Link>
+                    </div>
+                </header>
+
+                <main className="dashboard-content">{children}</main>
+            </div>
         </div>
     );
 }

@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
-
 import {
     FaSearch,
     FaHeart,
@@ -460,6 +459,20 @@ function Navbar() {
                                     className="btn btn-outline-primary"
                                 >
                                     Login
+                                </Link>
+
+                                <Link
+                                    to="/staff-login"
+                                    className="btn btn-outline-secondary"
+                                >
+                                    Staff Login
+                                </Link>
+
+                                <Link
+                                    to="/services/provider/login"
+                                    className="btn btn-outline-success"
+                                >
+                                    Provider Login
                                 </Link>
 
 

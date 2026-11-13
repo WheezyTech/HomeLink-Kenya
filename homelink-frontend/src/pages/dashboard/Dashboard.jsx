@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import DashboardLayout from "../../layouts/DashboardLayout";
 import DashboardHeader from "../../components/dashboard/DashboardHeader";
 import AnalyticsChart from "../../components/dashboard/AnalyticsChart";
@@ -11,6 +11,8 @@ import { normalizeRole, useAuth } from "../../context/AuthContext";
 import TenantDashboard from "./TenantDashboard";
 import LandlordDashboard from "./LandlordDashboard";
 import AgentDashboard from "./AgentDashboard";
+import InstitutionalDashboard from "./InstitutionalDashboard";
+import ProviderDashboard from "../services/ProviderDashboard";
 
 import {
     FaHome,
@@ -27,24 +29,18 @@ function Dashboard() {
     const [error, setError] = useState("");
 
     const normalizedRole = normalizeRole(user?.role);
+    const isServiceProvider = user?.is_service_provider === true;
 
-    if (normalizedRole === "TENANT") {
-        return <TenantDashboard />;
-    }
+    const isInstitutional = [
+        "POLICE_OFFICER",
+        "DCI_OFFICER",
+        "ODPC_OFFICER",
+        "COUNTY_OFFICER",
+        "LAND_ADMINISTRATION_OFFICER",
+        "AGENCY_ADMINISTRATOR",
+    ].includes(normalizedRole);
 
-    if (normalizedRole === "LANDLORD") {
-        return <LandlordDashboard />;
-    }
-
-    if (normalizedRole === "AGENT") {
-        return <AgentDashboard />;
-    }
-
-    useEffect(() => {
-        loadDashboard();
-    }, []);
-
-    const loadDashboard = async () => {
+    const loadDashboard = useCallback(async () => {
 
         try {
 
@@ -80,7 +76,37 @@ function Dashboard() {
             setLoading(false);
 
         }
-    };
+    }, []);
+
+    useEffect(() => {
+        if (
+            !isInstitutional
+            && !isServiceProvider
+            && !["TENANT", "LANDLORD", "AGENT"].includes(normalizedRole)
+        ) {
+            loadDashboard();
+        }
+    }, [isInstitutional, isServiceProvider, loadDashboard, normalizedRole]);
+
+    if (isServiceProvider) {
+        return <ProviderDashboard />;
+    }
+
+    if (normalizedRole === "TENANT") {
+        return <TenantDashboard />;
+    }
+
+    if (normalizedRole === "LANDLORD") {
+        return <LandlordDashboard />;
+    }
+
+    if (normalizedRole === "AGENT") {
+        return <AgentDashboard />;
+    }
+
+    if (isInstitutional) {
+        return <InstitutionalDashboard />;
+    }
 
     return (
 

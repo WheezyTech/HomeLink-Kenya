@@ -8,6 +8,7 @@ from rest_framework.response import Response
 from accounts.api.permissions import IsPlatformAdministrator
 from accounts.models import User, UserVerification
 from reports.api.serializers import (
+    CASE_TYPE_ROLES,
     RegulatoryCaseProgressSerializer,
     RegulatoryCaseSerializer,
 )
@@ -15,6 +16,20 @@ from reports.models import PropertyReport, RegulatoryCase
 
 
 ADMIN_ROLES = (User.Roles.SUPER_ADMIN, User.Roles.PLATFORM_ADMIN)
+INSTITUTIONAL_ROLES = frozenset().union(*CASE_TYPE_ROLES.values())
+
+
+class CanAccessRegulatoryCases(IsAuthenticated):
+    message = "A verified institutional account is required."
+
+    def has_permission(self, request, view):
+        user = request.user
+        return bool(
+            super().has_permission(request, view)
+            and user.is_active
+            and user.is_verified
+            and user.role in INSTITUTIONAL_ROLES.union(ADMIN_ROLES)
+        )
 
 
 class RegulatoryCaseViewSet(viewsets.ModelViewSet):
@@ -23,7 +38,7 @@ class RegulatoryCaseViewSet(viewsets.ModelViewSet):
     def get_permissions(self):
         if self.action == "create":
             return [IsPlatformAdministrator()]
-        return [IsAuthenticated()]
+        return [CanAccessRegulatoryCases()]
 
     def get_queryset(self):
         queryset = RegulatoryCase.objects.select_related(
@@ -42,7 +57,23 @@ class RegulatoryCaseViewSet(viewsets.ModelViewSet):
         ):
             return queryset
 
-        return queryset.filter(assigned_to=user)
+        if (
+            not user.is_authenticated
+            or not user.is_active
+            or not user.is_verified
+            or user.role not in INSTITUTIONAL_ROLES
+        ):
+            return queryset.none()
+
+        allowed_case_types = [
+            case_type
+            for case_type, roles in CASE_TYPE_ROLES.items()
+            if user.role in roles
+        ]
+        return queryset.filter(
+            assigned_to=user,
+            case_type__in=allowed_case_types,
+        )
 
     def get_serializer_class(self):
         user = self.request.user
@@ -59,7 +90,9 @@ class RegulatoryCaseViewSet(viewsets.ModelViewSet):
     @transaction.atomic
     def perform_update(self, serializer):
         user = self.request.user
-        if user.role not in ADMIN_ROLES and not user.is_verified:
+        if user.role not in ADMIN_ROLES and (
+            not user.is_active or not user.is_verified
+        ):
             raise PermissionDenied("A verified account is required.")
 
         case = serializer.save()

@@ -1,7 +1,8 @@
-import { FaBell, FaHeart, FaUserCircle } from "react-icons/fa";
+import { FaCalendarAlt } from "react-icons/fa";
+import { useAuth } from "../../context/AuthContext";
 
 function DashboardHeader() {
-
+    const { user } = useAuth();
     const today = new Date().toLocaleDateString("en-GB", {
         weekday: "long",
         day: "numeric",
@@ -10,39 +11,22 @@ function DashboardHeader() {
     });
 
     return (
-
-        <div className="d-flex justify-content-between align-items-center mb-4">
-
+        <div className="dashboard-page-heading">
             <div>
-
-                <h2 className="fw-bold">
-                    Dashboard
-                </h2>
-
-                <p className="text-muted mb-0">
-
-                    Welcome back 👋
-
+                <p className="dashboard-page-eyebrow">OVERVIEW</p>
+                <h1 className="dashboard-page-title">
+                    Welcome back{user?.first_name ? `, ${user.first_name}` : ""}
+                </h1>
+                <p className="dashboard-page-description">
+                    Here’s what’s happening with your HomeLink account today.
                 </p>
-
-                <small>{today}</small>
-
             </div>
-
-            <div className="d-flex gap-4 align-items-center">
-
-                <FaHeart size={22} />
-
-                <FaBell size={22} />
-
-                <FaUserCircle size={35} />
-
+            <div className="dashboard-date-chip">
+                <FaCalendarAlt aria-hidden="true" />
+                <span>{today}</span>
             </div>
-
         </div>
-
     );
-
 }
 
 export default DashboardHeader;

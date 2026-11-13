@@ -1,13 +1,15 @@
 import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import axios from "axios";
 import { API_BASE_URL } from "../../config/api";
 import { getServiceCategories } from "../../services/servicesApi";
+import { useAuth } from "../../context/AuthContext";
 
 const API = API_BASE_URL;
 
 export default function RegisterServiceProvider() {
     const navigate = useNavigate();
+    const { user, setUser } = useAuth();
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState("");
     const [categories, setCategories] = useState([]);
@@ -86,8 +88,18 @@ export default function RegisterServiceProvider() {
                 }
             );
 
+            if (token && response.data?.provider?.id) {
+                const updatedUser = {
+                    ...user,
+                    is_service_provider: true,
+                    service_provider_id: response.data.provider.id,
+                };
+                setUser(updatedUser);
+                localStorage.setItem("user", JSON.stringify(updatedUser));
+            }
+
             alert(response.data?.message || "Provider registration submitted successfully.");
-            navigate(token ? "/services/provider/dashboard" : "/login");
+            navigate(token ? "/services/provider/dashboard" : "/services/provider/login");
         } catch (err) {
             const data = err.response?.data;
 
@@ -127,6 +139,14 @@ export default function RegisterServiceProvider() {
                                 <p className="text-muted mb-4">
                                     Create your HomeLink account and provider profile in one step.
                                 </p>
+                                {!token && (
+                                    <p className="small text-muted mb-4">
+                                        Already registered?{" "}
+                                        <Link to="/services/provider/login">
+                                            Sign in to your provider account
+                                        </Link>
+                                    </p>
+                                )}
 
                                 {error && (
                                     <div className="alert alert-danger">{error}</div>

@@ -2,7 +2,7 @@ import { Navigate } from "react-router-dom";
 import { normalizeRole, useAuth } from "../context/AuthContext";
 
 
-function ProtectedRoute({ children, roles = [] }) {
+function ProtectedRoute({ children, roles = [], serviceProviderOnly = false }) {
 
 
     const {
@@ -31,6 +31,10 @@ function ProtectedRoute({ children, roles = [] }) {
             />
         );
 
+    }
+
+    if (serviceProviderOnly && user.is_service_provider !== true) {
+        return <Navigate to="/services/provider/login" replace />;
     }
 
 

@@ -1,7 +1,7 @@
 from django.test import TestCase
 from django.urls import reverse
 
-from accounts.models import User
+from accounts.models import PasswordResetOTP, User
 
 
 class LoginVerificationTests(TestCase):
@@ -70,3 +70,53 @@ class LoginVerificationTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertTrue(response.json()["success"])
         self.assertEqual(response.json()["data"]["user"]["email"], self.user.email)
+
+
+class StaffPasswordResetTests(TestCase):
+    def setUp(self):
+        self.staff = User.objects.create_user(
+            username="staff-user",
+            email="staff@example.com",
+            password="OriginalStrongPass123!",
+            role=User.Roles.POLICE_OFFICER,
+        )
+
+    def test_staff_forgot_password_does_not_create_reset_otp(self):
+        response = self.client.post(
+            "/api/auth/forgot-password/",
+            {"email": self.staff.email},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(PasswordResetOTP.objects.filter(user=self.staff).exists())
+
+    def test_staff_cannot_verify_existing_reset_otp(self):
+        otp = PasswordResetOTP.generate(self.staff)
+
+        response = self.client.post(
+            "/api/auth/verify-otp/",
+            {"email": self.staff.email, "otp": otp.otp},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("Invalid OTP", response.json()["message"])
+
+    def test_staff_cannot_reset_password_with_existing_otp(self):
+        otp = PasswordResetOTP.generate(self.staff)
+
+        response = self.client.post(
+            "/api/auth/reset-password/",
+            {
+                "email": self.staff.email,
+                "otp": otp.otp,
+                "password": "ReplacementStrongPass123!",
+                "confirm_password": "ReplacementStrongPass123!",
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 400)
+        self.staff.refresh_from_db()
+        self.assertTrue(self.staff.check_password("OriginalStrongPass123!"))

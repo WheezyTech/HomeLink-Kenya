@@ -1,42 +1,25 @@
 function StatsCard({
-
     title,
-
     value,
-
     icon,
-
     color,
-
 }) {
-
     return (
-
-        <div className="card shadow border-0 h-100">
-
+        <div
+            className="card dashboard-stat-card"
+            style={{ "--stat-accent": color }}
+        >
             <div className="card-body">
-
-                <div
-                    className="rounded-circle text-white d-flex justify-content-center align-items-center mb-3"
-                    style={{
-                        width: 55,
-                        height: 55,
-                        background: color,
-                    }}
-                >
-                    {icon}
+                <div>
+                    <span className="dashboard-stat-label">{title}</span>
+                    <strong className="dashboard-stat-value">{value ?? 0}</strong>
                 </div>
-
-                <h6>{title}</h6>
-
-                <h3>{value}</h3>
-
+                <span className="dashboard-stat-icon" aria-hidden="true">
+                    {icon}
+                </span>
             </div>
-
         </div>
-
     );
-
 }
 
 export default StatsCard;

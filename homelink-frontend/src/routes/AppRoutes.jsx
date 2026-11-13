@@ -9,6 +9,8 @@ import Buy from "../pages/properties/Buy";
 import Agents from "../pages/properties/Agents";
 import PropertyDetails from "../pages/properties/PropertyDetails";
 import Dashboard from "../pages/dashboard/Dashboard";
+import InstitutionalDashboard from "../pages/dashboard/InstitutionalDashboard";
+import InstitutionalModulePage from "../pages/dashboard/InstitutionalModulePage";
 import Bookings from "../pages/dashboard/Bookings";
 import ProtectedRoute from "./ProtectedRoute";
 import AddProperty from "../pages/properties/AddProperty";
@@ -85,6 +87,16 @@ function AppRoutes() {
             <Route 
                 path="/login" 
                 element={<Login />} 
+            />
+
+            <Route
+                path="/staff-login"
+                element={<Login staffOnly />}
+            />
+
+            <Route
+                path="/services/provider/login"
+                element={<Login providerOnly />}
             />
 
             <Route 
@@ -228,6 +240,38 @@ function AppRoutes() {
             />
 
             <Route
+                path="/dashboard/cases"
+                element={
+                    <ProtectedRoute roles={[
+                        "POLICE_OFFICER",
+                        "DCI_OFFICER",
+                        "ODPC_OFFICER",
+                        "COUNTY_OFFICER",
+                        "LAND_ADMINISTRATION_OFFICER",
+                        "AGENCY_ADMINISTRATOR",
+                    ]}>
+                        <InstitutionalDashboard casesOnly />
+                    </ProtectedRoute>
+                }
+            />
+
+            <Route
+                path="/dashboard/modules/:role/:module"
+                element={
+                    <ProtectedRoute roles={[
+                        "POLICE_OFFICER",
+                        "DCI_OFFICER",
+                        "ODPC_OFFICER",
+                        "COUNTY_OFFICER",
+                        "LAND_ADMINISTRATION_OFFICER",
+                        "AGENCY_ADMINISTRATOR",
+                    ]}>
+                        <InstitutionalModulePage />
+                    </ProtectedRoute>
+                }
+            />
+
+            <Route
                 path="/properties/add"
                 element={
                     <ProtectedRoute roles={["LANDLORD", "AGENT"]}>
@@ -257,7 +301,7 @@ function AppRoutes() {
             <Route
                 path="/dashboard/bookings"
                 element={
-                    <ProtectedRoute>
+                    <ProtectedRoute roles={["TENANT", "LANDLORD", "AGENT"]}>
                         <BookingsByRole />
                     </ProtectedRoute>
                 }
@@ -430,7 +474,10 @@ function AppRoutes() {
             <Route
                 path="/services/provider/dashboard"
                 element={
-                    <ProtectedRoute>
+                    <ProtectedRoute
+                        roles={["TENANT", "LANDLORD", "AGENT"]}
+                        serviceProviderOnly
+                    >
                         <ProviderDashboard />
                     </ProtectedRoute>
                 }
@@ -438,7 +485,14 @@ function AppRoutes() {
 
             <Route
                 path="/services/provider/listings/new"
-                element={<AddService />}
+                element={
+                    <ProtectedRoute
+                        roles={["TENANT", "LANDLORD", "AGENT"]}
+                        serviceProviderOnly
+                    >
+                        <AddService />
+                    </ProtectedRoute>
+                }
             />
 
             <Route
@@ -448,7 +502,14 @@ function AppRoutes() {
 
             <Route
                 path="/services/provider/requests"
-                element={<ProviderRequests />}
+                element={
+                    <ProtectedRoute
+                        roles={["TENANT", "LANDLORD", "AGENT"]}
+                        serviceProviderOnly
+                    >
+                        <ProviderRequests />
+                    </ProtectedRoute>
+                }
             />
 
             <Route

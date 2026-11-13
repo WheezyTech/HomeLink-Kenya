@@ -2,12 +2,21 @@ import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import toast from "react-hot-toast";
 
-import { useAuth } from "../../context/AuthContext";
+import {
+    normalizeRole,
+    USER_ROLE_GROUPS,
+    useAuth,
+} from "../../context/AuthContext";
 import authService from "../../services/authService";
 
 import "../../styles/auth.css";
 
-function Login() {
+const STAFF_ROLES = [
+    ...USER_ROLE_GROUPS.SYSTEM_ADMINISTRATION,
+    ...USER_ROLE_GROUPS.GOVERNMENT_AND_REGULATORY_USERS,
+];
+
+function Login({ staffOnly = false, providerOnly = false }) {
 
     const navigate = useNavigate();
     const { setUser } = useAuth();
@@ -48,13 +57,35 @@ function Login() {
             const response = await authService.login(payload);
             const loggedInUser = response?.data?.user;
 
+            const loggedInRole = normalizeRole(loggedInUser?.role);
+            const hasAllowedRole = staffOnly
+                ? STAFF_ROLES.includes(loggedInRole)
+                : USER_ROLE_GROUPS.PROPERTY_USERS.includes(loggedInRole);
+            const hasRequiredProviderProfile = !providerOnly
+                || loggedInUser?.is_service_provider === true;
+
+            if (!hasAllowedRole || !hasRequiredProviderProfile) {
+                authService.logout();
+                setUser(null);
+                toast.error(
+                    providerOnly
+                        ? "No service provider profile is linked to this account."
+                        : staffOnly
+                            ? "This account does not have staff access. Use customer login instead."
+                            : "Staff accounts must use the staff sign-in page."
+                );
+                return;
+            }
+
             if(loggedInUser){
                 setUser(loggedInUser);
             }
 
             toast.success("Login successful");
 
-            navigate("/dashboard");
+            navigate(loggedInUser.is_service_provider
+                ? "/services/provider/dashboard"
+                : "/dashboard");
 
         }catch(error){
 
@@ -84,13 +115,21 @@ function Login() {
 
                 <h2 className="auth-title">
 
-                    Welcome Back
+                    {providerOnly
+                        ? "Service Provider Sign In"
+                        : staffOnly
+                            ? "Staff Sign In"
+                            : "Welcome Back"}
 
                 </h2>
 
                 <p className="auth-subtitle">
 
-                    Login to your account
+                    {providerOnly
+                        ? "Sign in to manage your HomeLink services"
+                        : staffOnly
+                            ? "Sign in to your HomeLink staff account"
+                            : "Login to your tenant, landlord, or agent account"}
 
                 </p>
 
@@ -138,16 +177,16 @@ function Login() {
                         </button>
                     </div>
 
-                    <div className="text-end mb-3">
-
-                        <Link
-                            to="/forgot-password"
-                            className="text-decoration-none"
-                        >
-                            Forgot Password?
-                        </Link>
-
-                    </div>
+                    {!staffOnly && (
+                        <div className="text-end mb-3">
+                            <Link
+                                to="/forgot-password"
+                                className="text-decoration-none"
+                            >
+                                Forgot Password?
+                            </Link>
+                        </div>
+                    )}
 
                     <button
 
@@ -155,7 +194,11 @@ function Login() {
 
                     >
 
-                        Login
+                        {providerOnly
+                            ? "Provider Login"
+                            : staffOnly
+                                ? "Staff Login"
+                                : "Login"}
 
                     </button>
 
@@ -163,13 +206,26 @@ function Login() {
 
                 <div className="auth-footer">
 
-                    Don't have an account?
-
-                    <Link to="/register">
-
-                        Register
-
-                    </Link>
+                    {providerOnly ? (
+                        <>
+                            Not registered as a provider?{" "}
+                            <Link to="/services/provider/register">Register here</Link>
+                        </>
+                    ) : staffOnly ? (
+                        <>
+                            Customer account?{" "}
+                            <Link to="/login">Customer login</Link>
+                        </>
+                    ) : (
+                        <>
+                            Don&apos;t have an account?{" "}
+                            <Link to="/register">Register</Link>
+                            <div className="auth-staff-link">
+                                HomeLink staff?{" "}
+                                <Link to="/staff-login">Staff sign in</Link>
+                            </div>
+                        </>
+                    )}
 
                 </div>
 

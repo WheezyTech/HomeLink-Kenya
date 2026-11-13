@@ -65,9 +65,14 @@ function ServicesMarketplace() {
                     <div className="small text-dark">Create your provider account and start receiving customer requests.</div>
                 </div>
 
-                <Link to="/services/provider/register" className="btn btn-primary">
-                    Become a Service Provider
-                </Link>
+                <div className="d-flex flex-wrap gap-2">
+                    <Link to="/services/provider/login" className="btn btn-outline-primary">
+                        Provider Login
+                    </Link>
+                    <Link to="/services/provider/register" className="btn btn-primary">
+                        Become a Service Provider
+                    </Link>
+                </div>
             </div>
 
             {categories.length > 0 && (

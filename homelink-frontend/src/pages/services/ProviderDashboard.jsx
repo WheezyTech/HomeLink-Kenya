@@ -1,572 +1,311 @@
-import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
-import axios from "axios";
-import { API_BASE_URL } from "../../config/api";
+import { useCallback, useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import {
+    FaArrowRight,
+    FaBriefcase,
+    FaCheckCircle,
+    FaClock,
+    FaPlus,
+    FaStar,
+} from "react-icons/fa";
 
-const API_URL = API_BASE_URL;
+import api from "../../api/axios";
+import DashboardLayout from "../../layouts/DashboardLayout";
 
-function getAuthConfig() {
-    const token = localStorage.getItem("access") || localStorage.getItem("access_token");
-
-    if (!token) {
-        throw new Error("User is not authenticated.");
+function getList(data) {
+    if (Array.isArray(data)) {
+        return data;
     }
 
-    return {
-        headers: {
-            Authorization: `Bearer ${token}`,
-        },
-    };
+    return Array.isArray(data?.results) ? data.results : [];
 }
 
-export default function ProviderDashboard() {
-
-    const navigate = useNavigate();
-
+function ProviderDashboard() {
     const [provider, setProvider] = useState(null);
     const [listings, setListings] = useState([]);
     const [requests, setRequests] = useState([]);
-
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
 
+    const loadDashboard = useCallback(async () => {
+        setLoading(true);
+        setError("");
+
+        try {
+            const providerResponse = await api.get("services/providers/me/");
+            const providerData = providerResponse.data?.provider;
+            if (!providerData) {
+                throw new Error("The provider profile response was incomplete.");
+            }
+            setProvider(providerData);
+
+            const [listingsResponse, requestsResponse] = await Promise.all([
+                api.get("services/listings/mine/"),
+                api.get("services/provider/requests/"),
+            ]);
+
+            setListings(getList(listingsResponse.data));
+            setRequests(getList(requestsResponse.data));
+        } catch (requestError) {
+            if (requestError.response?.status === 404) {
+                setProvider(null);
+                setListings([]);
+                setRequests([]);
+            } else {
+                setError(
+                    requestError.response?.data?.message
+                    || requestError.response?.data?.detail
+                    || requestError.message
+                    || "Unable to load your service provider dashboard."
+                );
+            }
+        } finally {
+            setLoading(false);
+        }
+    }, []);
 
     useEffect(() => {
         loadDashboard();
-    }, []);
+    }, [loadDashboard]);
 
-
-    const loadDashboard = async () => {
-
-        try {
-
-            setLoading(true);
-            setError("");
-
-            const config = getAuthConfig();
-
-            const [
-                providerResponse,
-                listingsResponse,
-                requestsResponse,
-            ] = await Promise.all([
-
-                axios.get(
-                    `${API_URL}/services/providers/me/`,
-                    config
-                ),
-
-                axios.get(
-                    `${API_URL}/services/listings/mine/`,
-                    config
-                ),
-
-                axios.get(
-                    `${API_URL}/services/provider/requests/`,
-                    config
-                ),
-            ]);
-
-
-            const providerData = providerResponse.data;
-            const listingsData = listingsResponse.data;
-            const requestsData = requestsResponse.data;
-
-
-            setProvider(
-                providerData.provider || null
-            );
-
-            setListings(
-                listingsData.results || listingsData
-            );
-
-            setRequests(
-                requestsData.results || requestsData
-            );
-
-        } catch (error) {
-
-            console.error(error);
-
-            setError(
-                error.message ||
-                "Failed to load dashboard."
-            );
-
-        } finally {
-
-            setLoading(false);
-        }
-    };
-
+    const pendingRequests = requests.filter((request) => request.status === "PENDING");
+    const activeJobs = requests.filter((request) =>
+        ["ACCEPTED", "IN_PROGRESS"].includes(request.status)
+    );
+    const completedJobs = requests.filter((request) => request.status === "COMPLETED");
+    const isVerified = provider?.verification_status === "VERIFIED" && provider?.is_active;
 
     if (loading) {
-
         return (
-            <div className="min-h-screen flex items-center justify-center">
-                Loading provider dashboard...
-            </div>
+            <DashboardLayout>
+                <div className="text-center py-5" role="status">
+                    <span className="spinner-border spinner-border-sm text-primary me-2" />
+                    Loading your service provider dashboard...
+                </div>
+            </DashboardLayout>
         );
     }
-
 
     if (!provider) {
-
         return (
-            <div className="min-h-screen bg-gray-50 flex items-center justify-center px-4">
-
-                <div className="bg-white border rounded-xl p-8 text-center max-w-md">
-
-                    <h1 className="text-2xl font-bold">
-                        Become a Service Provider
-                    </h1>
-
-                    <p className="text-gray-500 mt-3">
-                        Register your business and start offering
-                        services to customers on HomeLink Kenya.
-                    </p>
-
-                    <button
-                        onClick={() =>
-                            navigate(
-                                "/services/provider/register"
-                            )
-                        }
-                        className="mt-6 bg-blue-600 text-white px-6 py-3 rounded-lg font-semibold"
-                    >
-                        Register as Provider
-                    </button>
-
-                </div>
-
-            </div>
+            <DashboardLayout>
+                <section className="card">
+                    <div className="card-body text-center py-5">
+                        <div className="dashboard-stat-icon mx-auto mb-3">
+                            <FaBriefcase />
+                        </div>
+                        <h1 className="h4 fw-bold">No provider profile found</h1>
+                        <p className="text-muted">
+                            Register your service provider profile to manage listings and customer requests.
+                        </p>
+                        <Link className="btn btn-primary" to="/services/provider/register">
+                            Register as a provider
+                        </Link>
+                    </div>
+                </section>
+            </DashboardLayout>
         );
     }
-
-    if (provider.verification_status !== "VERIFIED") {
-        return (
-            <div className="min-h-screen bg-gray-50 flex items-center justify-center px-4">
-                <div className="bg-white border rounded-xl p-8 text-center max-w-lg">
-                    <h1 className="text-2xl font-bold">
-                        Your service provider application is under review
-                    </h1>
-
-                    <p className="text-gray-500 mt-3">
-                        Current status: <span className="fw-semibold text-capitalize">{provider.verification_status?.toLowerCase().replace("_", " ") || "Pending"}</span>
-                    </p>
-
-                    <p className="text-gray-600 mt-3">
-                        Once approved by the admin team, you will be able to publish listings and manage service requests.
-                    </p>
-
-                    <button
-                        onClick={() => navigate("/services")}
-                        className="mt-6 bg-secondary text-white px-6 py-3 rounded-lg font-semibold"
-                    >
-                        Browse Services
-                    </button>
-                </div>
-            </div>
-        );
-    }
-
-
-    const pendingRequests = requests.filter(
-        request =>
-            request.status === "PENDING"
-    );
-
-    const activeJobs = requests.filter(
-        request =>
-            [
-                "ACCEPTED",
-                "IN_PROGRESS",
-            ].includes(request.status)
-    );
-
-    const completedJobs = requests.filter(
-        request =>
-            request.status === "COMPLETED"
-    );
-
 
     return (
-        <div className="min-h-screen bg-gray-50">
-
-            {/* Header */}
-
-            <header className="bg-white border-b">
-
-                <div className="max-w-7xl mx-auto px-4 py-5 flex justify-between items-center">
-
+        <DashboardLayout>
+            <div className="container-fluid p-0">
+                <div className="dashboard-page-heading">
                     <div>
-
-                        <h1 className="text-2xl font-bold">
-                            Provider Dashboard
-                        </h1>
-
-                        <p className="text-gray-500">
-                            {provider.business_name}
+                        <p className="dashboard-page-eyebrow">SERVICE PROVIDER WORKSPACE</p>
+                        <h1 className="dashboard-page-title">Welcome, {provider.business_name}</h1>
+                        <p className="dashboard-page-description">
+                            Manage your services, review requests, and keep your provider profile up to date.
                         </p>
-
                     </div>
-
-
-                    <button
-                        onClick={() =>
-                            navigate("/services")
-                        }
-                        className="border px-4 py-2 rounded-lg"
-                    >
-                        Marketplace
-                    </button>
-
+                    <span className={`badge ${isVerified ? "text-bg-success" : "text-bg-warning"}`}>
+                        {provider.verification_status === "VERIFIED" && !provider.is_active
+                            ? "Account inactive"
+                            : provider.verification_status?.replaceAll("_", " ") || "Pending review"}
+                    </span>
                 </div>
-
-            </header>
-
-
-            <main className="max-w-7xl mx-auto px-4 py-8">
 
                 {error && (
-
-                    <div className="bg-red-50 border border-red-200 text-red-700 p-4 rounded-lg mb-6">
-                        {error}
+                    <div className="alert alert-danger d-flex justify-content-between align-items-center gap-3">
+                        <span>{error}</span>
+                        <button className="btn btn-sm btn-outline-danger" onClick={loadDashboard}>
+                            Try again
+                        </button>
                     </div>
-
                 )}
 
-
-                {/* Verification */}
-
-                <div className="bg-white border rounded-xl p-6 mb-8">
-
-                    <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-
-                        <div>
-
-                            <h2 className="text-xl font-bold">
-                                {provider.business_name}
-                            </h2>
-
-                            <p className="text-gray-500 mt-1">
-                                {provider.provider_type}
-                            </p>
-
-                        </div>
-
-
-                        <div>
-
-                            {provider.verification_status ===
-                                "VERIFIED" ? (
-
-                                <span className="bg-green-100 text-green-700 px-4 py-2 rounded-full font-medium">
-                                    ✓ Verified Provider
-                                </span>
-
-                            ) : provider.verification_status ===
-                                "REJECTED" ? (
-
-                                <span className="bg-red-100 text-red-700 px-4 py-2 rounded-full font-medium">
-                                    Verification Rejected
-                                </span>
-
-                            ) : (
-
-                                <span className="bg-yellow-100 text-yellow-700 px-4 py-2 rounded-full font-medium">
-                                    Verification Pending
-                                </span>
-
-                            )}
-
-                        </div>
-
+                {!isVerified && (
+                    <div className="alert alert-info" role="status">
+                        Your profile is awaiting verification. You can review your dashboard, but you
+                        cannot publish or manage service requests until your provider account is verified.
                     </div>
+                )}
 
+                <div className="row g-3 mb-4">
+                    <MetricCard title="Service listings" value={listings.length} icon={<FaBriefcase />} />
+                    <MetricCard title="Pending requests" value={pendingRequests.length} icon={<FaClock />} />
+                    <MetricCard title="Active jobs" value={activeJobs.length} icon={<FaArrowRight />} />
+                    <MetricCard
+                        title="Completed jobs"
+                        value={provider.completed_jobs ?? completedJobs.length}
+                        icon={<FaCheckCircle />}
+                    />
                 </div>
 
-
-                {/* Statistics */}
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-
-                    <StatCard
-                        title="Services"
-                        value={listings.length}
-                    />
-
-                    <StatCard
-                        title="Pending Requests"
-                        value={pendingRequests.length}
-                    />
-
-                    <StatCard
-                        title="Active Jobs"
-                        value={activeJobs.length}
-                    />
-
-                    <StatCard
-                        title="Completed Jobs"
-                        value={provider.completed_jobs || completedJobs.length}
-                    />
-
-                </div>
-
-
-                {/* Rating */}
-
-                <div className="bg-white border rounded-xl p-6 mt-6">
-
-                    <div className="flex items-center gap-4">
-
-                        <div className="text-4xl font-bold">
-                            {provider.rating || "0.00"}
-                        </div>
-
-                        <div>
-
-                            <div className="text-yellow-500 text-xl">
-                                {"★".repeat(
-                                    Math.round(
-                                        Number(provider.rating || 0)
-                                    )
-                                )}
+                <div className="row g-3 mb-4">
+                    <div className="col-lg-7">
+                        <section className="card h-100">
+                            <div className="card-body d-flex flex-wrap justify-content-between align-items-center gap-3">
+                                <div>
+                                    <h2 className="h5 fw-bold mb-1">{provider.business_name}</h2>
+                                    <p className="text-muted mb-2">
+                                        {[provider.provider_type, provider.primary_category_name, provider.county]
+                                            .filter(Boolean)
+                                            .join(" · ")}
+                                    </p>
+                                    <span className="text-warning">
+                                        <FaStar className="me-2" />
+                                        {Number(provider.rating || 0).toFixed(2)} provider rating
+                                    </span>
+                                </div>
+                                <Link
+                                    className="btn btn-outline-primary"
+                                    to={`/services/providers/${provider.id}`}
+                                >
+                                    View public profile
+                                </Link>
                             </div>
-
-                            <p className="text-gray-500">
-                                Provider rating
-                            </p>
-
-                        </div>
-
+                        </section>
                     </div>
-
-                </div>
-
-
-                {/* Quick actions */}
-
-                <div className="flex flex-wrap gap-3 mt-8">
-
-                    <button
-                        onClick={() =>
-                            navigate(
-                                "/services/provider/listings/new"
-                            )
-                        }
-                        className="bg-blue-600 text-white px-5 py-3 rounded-lg font-semibold"
-                    >
-                        + Add Service
-                    </button>
-
-                    <button
-                        onClick={() =>
-                            navigate(
-                                "/services/provider/requests"
-                            )
-                        }
-                        className="border bg-white px-5 py-3 rounded-lg font-semibold"
-                    >
-                        View Requests
-                    </button>
-
-                    <button
-                        onClick={() =>
-                            navigate(
-                                `/services/providers/${provider.id}`
-                            )
-                        }
-                        className="border bg-white px-5 py-3 rounded-lg font-semibold"
-                    >
-                        View Public Profile
-                    </button>
-
-                </div>
-
-
-                {/* My services */}
-
-                <section className="mt-10">
-
-                    <div className="flex justify-between items-center mb-5">
-
-                        <h2 className="text-2xl font-bold">
-                            My Services
-                        </h2>
-
-                        <button
-                            onClick={() =>
-                                navigate(
-                                    "/services/provider/listings/new"
-                                )
-                            }
-                            className="text-blue-600 font-medium"
-                        >
-                            + Add Service
-                        </button>
-
-                    </div>
-
-
-                    {listings.length === 0 ? (
-
-                        <div className="bg-white border rounded-xl p-8 text-center">
-
-                            <h3 className="font-semibold text-lg">
-                                No services yet
-                            </h3>
-
-                            <p className="text-gray-500 mt-2">
-                                Create your first service listing.
-                            </p>
-
-                        </div>
-
-                    ) : (
-
-                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-
-                            {listings.map(
-                                listing => (
-
-                                    <div
-                                        key={listing.id}
-                                        className="bg-white border rounded-xl p-5"
+                    <div className="col-lg-5">
+                        <section className="card h-100">
+                            <div className="card-body">
+                                <h2 className="h5 fw-bold mb-3">Quick actions</h2>
+                                <div className="d-flex flex-wrap gap-2">
+                                    <Link
+                                        className={`btn ${isVerified ? "btn-primary" : "btn-secondary disabled"}`}
+                                        aria-disabled={!isVerified}
+                                        to={isVerified ? "/services/provider/listings/new" : "#"}
+                                        onClick={(event) => {
+                                            if (!isVerified) event.preventDefault();
+                                        }}
                                     >
+                                        <FaPlus className="me-2" />
+                                        Add a service
+                                    </Link>
+                                    <Link className="btn btn-outline-primary" to="/services/provider/requests">
+                                        View requests
+                                    </Link>
+                                </div>
+                            </div>
+                        </section>
+                    </div>
+                </div>
 
-                                        <h3 className="font-bold text-lg">
-                                            {listing.title}
-                                        </h3>
-
-                                        <p className="text-gray-500 text-sm mt-2 line-clamp-3">
-                                            {listing.description}
-                                        </p>
-
-                                        <div className="mt-4 flex justify-between">
-
-                                            <span className="font-semibold text-blue-600">
-                                                {listing.price
-                                                    ? `KSh ${listing.price}`
-                                                    : "Request Quote"}
-                                            </span>
-
-                                            <span className="text-gray-500 text-sm">
-                                                {listing.views} views
-                                            </span>
-
-                                        </div>
-
-                                        <button
-                                            onClick={() =>
-                                                navigate(
-                                                    `/services/provider/listings/${listing.id}/edit`
-                                                )
-                                            }
-                                            className="w-full mt-4 border py-2 rounded-lg"
-                                        >
-                                            Manage
-                                        </button>
-
-                                    </div>
-
-                                )
+                <section className="card mb-4">
+                    <div className="card-body">
+                        <div className="d-flex justify-content-between align-items-center gap-3 mb-3">
+                            <div>
+                                <h2 className="h5 fw-bold mb-1">My services</h2>
+                                <p className="text-muted small mb-0">
+                                    {listings.length} listing{listings.length === 1 ? "" : "s"}
+                                </p>
+                            </div>
+                            {isVerified && (
+                                <Link className="btn btn-sm btn-outline-primary" to="/services/provider/listings/new">
+                                    Add service
+                                </Link>
                             )}
-
                         </div>
 
-                    )}
-
-                </section>
-
-
-                {/* Recent requests */}
-
-                <section className="mt-10">
-
-                    <h2 className="text-2xl font-bold mb-5">
-                        Recent Requests
-                    </h2>
-
-
-                    {requests.length === 0 ? (
-
-                        <div className="bg-white border rounded-xl p-8 text-center text-gray-500">
-                            No service requests yet.
-                        </div>
-
-                    ) : (
-
-                        <div className="bg-white border rounded-xl overflow-hidden">
-
-                            {requests.slice(0, 5).map(
-                                request => (
-
-                                    <div
-                                        key={request.id}
-                                        className="p-5 border-b last:border-b-0"
-                                    >
-
-                                        <div className="flex flex-col md:flex-row md:justify-between gap-3">
-
-                                            <div>
-
-                                                <h3 className="font-semibold">
-                                                    {request.listing_title}
-                                                </h3>
-
-                                                <p className="text-gray-500 text-sm mt-1">
-                                                    Customer:{" "}
-                                                    {request.customer_name ||
-                                                        "Customer"}
-                                                </p>
-
-                                                <p className="text-gray-500 text-sm">
-                                                    Location:{" "}
-                                                    {request.service_location}
-                                                </p>
-
+                        {listings.length === 0 ? (
+                            <div className="rounded border bg-light p-4 text-center">
+                                <p className="fw-semibold mb-1">No service listings yet</p>
+                                <p className="text-muted small mb-0">
+                                    Your listings will appear here after you create them.
+                                </p>
+                            </div>
+                        ) : (
+                            <div className="row g-3">
+                                {listings.map((listing) => (
+                                    <div className="col-md-6 col-xl-4" key={listing.id}>
+                                        <article className="border rounded-3 h-100 p-3">
+                                            <h3 className="h6 fw-bold">{listing.title}</h3>
+                                            <p className="text-muted small">
+                                                {listing.description || "No description provided."}
+                                            </p>
+                                            <div className="d-flex justify-content-between align-items-center small">
+                                                <span className="fw-semibold">
+                                                    {listing.price ? `KSh ${listing.price}` : "Request a quote"}
+                                                </span>
+                                                <span className="text-muted">{listing.views || 0} views</span>
                                             </div>
-
-
-                                            <span className="self-start px-3 py-1 rounded-full text-sm bg-gray-100">
-                                                {request.status}
-                                            </span>
-
-                                        </div>
-
+                                        </article>
                                     </div>
-
-                                )
-                            )}
-
-                        </div>
-
-                    )}
-
+                                ))}
+                            </div>
+                        )}
+                    </div>
                 </section>
 
-            </main>
+                <section className="card">
+                    <div className="card-body">
+                        <div className="d-flex justify-content-between align-items-center gap-3 mb-3">
+                            <div>
+                                <h2 className="h5 fw-bold mb-1">Recent requests</h2>
+                                <p className="text-muted small mb-0">
+                                    View and respond to customer service requests.
+                                </p>
+                            </div>
+                            <Link className="btn btn-sm btn-outline-primary" to="/services/provider/requests">
+                                All requests
+                            </Link>
+                        </div>
 
-        </div>
+                        {requests.length === 0 ? (
+                            <div className="rounded border bg-light p-4 text-center text-muted">
+                                Customer requests will appear here.
+                            </div>
+                        ) : (
+                            <div className="list-group list-group-flush">
+                                {requests.slice(0, 5).map((request) => (
+                                    <div
+                                        className="list-group-item px-0 d-flex flex-wrap justify-content-between align-items-center gap-2"
+                                        key={request.id}
+                                    >
+                                        <div>
+                                            <strong>{request.listing_title || "Service request"}</strong>
+                                            <div className="small text-muted">
+                                                {request.customer_name || "Customer"}
+                                                {request.service_location ? ` · ${request.service_location}` : ""}
+                                            </div>
+                                        </div>
+                                        <span className="badge text-bg-light">{request.status}</span>
+                                    </div>
+                                ))}
+                            </div>
+                        )}
+                    </div>
+                </section>
+            </div>
+        </DashboardLayout>
     );
 }
 
-
-function StatCard({ title, value }) {
-
+function MetricCard({ title, value, icon }) {
     return (
-        <div className="bg-white border rounded-xl p-6">
-
-            <p className="text-gray-500">
-                {title}
-            </p>
-
-            <p className="text-3xl font-bold mt-2">
-                {value}
-            </p>
-
+        <div className="col-sm-6 col-xxl-3">
+            <div className="card dashboard-stat-card">
+                <div className="card-body">
+                    <div>
+                        <span className="dashboard-stat-label">{title}</span>
+                        <strong className="dashboard-stat-value">{value}</strong>
+                    </div>
+                    <span className="dashboard-stat-icon" aria-hidden="true">{icon}</span>
+                </div>
+            </div>
         </div>
     );
 }
+
+export default ProviderDashboard;

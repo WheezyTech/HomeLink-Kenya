@@ -49,24 +49,19 @@ function TenantDashboard() {
 
                 {/* Welcome */}
 
-                <div className="mb-4">
-
-                    <h2 className="fw-bold">
-
-                        Welcome back
+                <div className="dashboard-page-heading">
+                    <div>
+                        <p className="dashboard-page-eyebrow">OVERVIEW</p>
+                        <h1 className="dashboard-page-title">
+                            Welcome back
                         {dashboard?.user?.first_name
-                            ? `, ${dashboard.user.first_name}`
-                            : ""} 👋
-
-                    </h2>
-
-                    <p className="text-muted">
-
-                        Find your next home, track your favourites,
-                        and manage your viewings with ease.
-
-                    </p>
-
+                                ? `, ${dashboard.user.first_name}`
+                                : ""}
+                        </h1>
+                        <p className="dashboard-page-description">
+                            Find your next home, track your favourites, and manage your viewings with ease.
+                        </p>
+                    </div>
                 </div>
 
 

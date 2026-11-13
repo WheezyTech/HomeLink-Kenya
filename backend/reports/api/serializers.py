@@ -80,6 +80,7 @@ class RegulatoryCaseSerializer(serializers.ModelSerializer):
         source="assigned_to.role",
         read_only=True,
     )
+    description = serializers.SerializerMethodField()
     source_summary = serializers.SerializerMethodField()
 
     class Meta:
@@ -109,15 +110,27 @@ class RegulatoryCaseSerializer(serializers.ModelSerializer):
             "updated_at",
         )
 
+    def get_description(self, obj):
+        request = self.context.get("request")
+        if (
+            (not request or request.user.role == User.Roles.ODPC_OFFICER)
+            and obj.property_report_id
+        ):
+            return "Review the assigned property-related information."
+        return obj.description
+
     def get_source_summary(self, obj):
         if obj.property_report_id:
             report = obj.property_report
-            return {
+            summary = {
                 "type": "PROPERTY_REPORT",
                 "property_title": report.property.title,
                 "reason": report.get_reason_display(),
-                "description": report.description,
             }
+            request = self.context.get("request")
+            if request and request.user.role != User.Roles.ODPC_OFFICER:
+                summary["description"] = report.description
+            return summary
 
         if obj.user_verification_id:
             verification = obj.user_verification
