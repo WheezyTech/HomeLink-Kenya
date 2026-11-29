@@ -37,7 +37,7 @@ class Migration(migrations.Migration):
         migrations.AddField(
             model_name='property',
             name='purpose',
-            field=models.CharField(choices=[('RENT', 'For Rent'), ('SALE', 'For Sale')], default='RESIDENTIAL', max_length=10),
+            field=models.CharField(choices=[('RENT', 'For Rent'), ('SALE', 'For Sale')], default='RENT', max_length=10),
             preserve_default=False,
         ),
         migrations.AlterField(

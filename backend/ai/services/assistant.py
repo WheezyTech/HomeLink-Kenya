@@ -1,66 +1,38 @@
 from django.conf import settings
 from openai import OpenAI
 
-from properties.models import Property
+from ai.services.knowledge import HOMELINK_PRODUCT_GUIDE
 
 
 class AIAssistantService:
 
     @staticmethod
     def answer(user_message):
-
-        properties = Property.objects.filter(
-            status=Property.Status.APPROVED
-        ).select_related(
-            "owner",
-        ).order_by(
-            "-is_featured",
-            "-created_at",
-        )[:30]
-
-        property_context = []
-
-        for property in properties:
-            property_context.append(
-                {
-                    "id": str(property.id),
-                    "title": property.title,
-                    "county": property.county,
-                    "estate": property.estate,
-                    "property_type": property.property_type,
-                    "purpose": property.purpose,
-                    "price": str(property.price),
-                    "bedrooms": property.bedrooms,
-                    "bathrooms": property.bathrooms,
-                    "description": property.description,
-                }
-            )
-
         client = OpenAI(
             api_key=settings.OPENAI_API_KEY
         )
 
-        prompt = f"""
-You are HomeLink Kenya's property assistant.
-
-Answer the user's property question using ONLY
-the property information supplied below.
-
-Do not invent properties, prices, locations,
-owners, or availability.
-
-If there are no suitable properties, say so.
-
-Property data:
-{property_context}
-
-User:
-{user_message}
-"""
-
         response = client.responses.create(
             model="gpt-5-mini",
-            input=prompt,
+            input=[
+                {
+                    "role": "system",
+                    "content": (
+                        "You are HomeLink Kenya's product help assistant. "
+                        "Answer using only the product guide below. If the "
+                        "guide does not contain the answer, say that you "
+                        "don't know and direct the user to HomeLink support. "
+                        "Do not claim to access private account data or "
+                        "perform actions. Never request passwords, M-Pesa "
+                        "PINs, one-time codes, or identity document numbers.\n\n"
+                        f"{HOMELINK_PRODUCT_GUIDE}"
+                    ),
+                },
+                {
+                    "role": "user",
+                    "content": user_message,
+                },
+            ],
         )
 
         return response.output_text

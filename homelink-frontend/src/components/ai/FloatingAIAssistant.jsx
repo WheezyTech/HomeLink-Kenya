@@ -15,13 +15,14 @@ function FloatingAIAssistant() {
     const [message, setMessage] = useState("");
     const [answer, setAnswer] = useState("");
     const [properties, setProperties] = useState([]);
+    const [searchPerformed, setSearchPerformed] = useState(false);
     const [loading, setLoading] = useState(false);
 
-    const searchProperties = async (event) => {
+    const askHomeLink = async (event) => {
         event.preventDefault();
 
         if (!message.trim()) {
-            toast.error("Tell AI what you are looking for.");
+            toast.error("Enter a question or property search.");
             return;
         }
 
@@ -29,10 +30,12 @@ function FloatingAIAssistant() {
             setLoading(true);
             setAnswer("");
             setProperties([]);
+            setSearchPerformed(false);
 
-            const data = await aiService.smartAssistant(message.trim());
+            const data = await aiService.askAssistant(message.trim());
             setAnswer(data.answer || "");
             setProperties(data.properties || []);
+            setSearchPerformed(Boolean(data.search_performed));
         } catch (error) {
             toast.error(error?.response?.data?.message || "AI search failed.");
         } finally {
@@ -49,7 +52,7 @@ function FloatingAIAssistant() {
                             <span className="floating-ai-eyebrow">
                                 <FaRobot /> HomeLink AI
                             </span>
-                            <h2>Find your next home</h2>
+                            <h2>Ask HomeLink or find a home</h2>
                         </div>
                         <button
                             type="button"
@@ -62,13 +65,15 @@ function FloatingAIAssistant() {
                         </button>
                     </header>
 
-                    <form className="floating-ai-form" onSubmit={searchProperties}>
-                        <label htmlFor="floating-ai-message">What are you looking for?</label>
+                    <form className="floating-ai-form" onSubmit={askHomeLink}>
+                        <label htmlFor="floating-ai-message">
+                            Ask a question or describe a property
+                        </label>
                         <div className="floating-ai-input-row">
                             <input
                                 id="floating-ai-message"
                                 type="text"
-                                placeholder="2 bedroom house under 30,000 in Nairobi"
+                                placeholder="How do I request a viewing?"
                                 value={message}
                                 onChange={(event) => setMessage(event.target.value)}
                             />
@@ -84,8 +89,18 @@ function FloatingAIAssistant() {
                         </div>
                     </form>
 
-                    {loading && <p className="floating-ai-status">Searching properties...</p>}
+                    {loading && (
+                        <p className="floating-ai-status">
+                            Checking HomeLink guidance and approved listings...
+                        </p>
+                    )}
                     {answer && <p className="floating-ai-answer">{answer}</p>}
+
+                    {searchPerformed && properties.length === 0 && !loading && (
+                        <p className="floating-ai-status">
+                            Try adjusting the location, budget, or bedroom count.
+                        </p>
+                    )}
 
                     {properties.length > 0 && (
                         <div className="floating-ai-results">
