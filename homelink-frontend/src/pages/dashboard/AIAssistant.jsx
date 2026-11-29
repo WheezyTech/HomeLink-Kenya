@@ -9,14 +9,15 @@ function AIAssistant() {
     const [message, setMessage] = useState("");
     const [answer, setAnswer] = useState("");
     const [properties, setProperties] = useState([]);
+    const [searchPerformed, setSearchPerformed] = useState(false);
     const [loading, setLoading] = useState(false);
 
-    const searchProperties = async (e) => {
+    const askHomeLink = async (e) => {
 
         e.preventDefault();
 
         if (!message.trim()) {
-            toast.error("Enter what you are looking for.");
+            toast.error("Enter a question or property search.");
             return;
         }
 
@@ -25,13 +26,15 @@ function AIAssistant() {
             setLoading(true);
             setProperties([]);
             setAnswer("");
+            setSearchPerformed(false);
 
-            const data = await aiService.smartAssistant(
+            const data = await aiService.askAssistant(
                 message
             );
 
             setAnswer(data.answer || "");
             setProperties(data.properties || []);
+            setSearchPerformed(Boolean(data.search_performed));
 
         } catch (error) {
 
@@ -62,7 +65,7 @@ function AIAssistant() {
                     </h2>
 
                     <p className="text-muted">
-                        Tell me what kind of property you are looking for.
+                        Ask about HomeLink or search approved property listings.
                     </p>
 
                 </div>
@@ -71,14 +74,14 @@ function AIAssistant() {
 
                     <div className="card-body">
 
-                        <form onSubmit={searchProperties}>
+                        <form onSubmit={askHomeLink}>
 
                             <div className="input-group">
 
                                 <input
                                     type="text"
                                     className="form-control form-control-lg"
-                                    placeholder="e.g. Find me a 2 bedroom house under 30000"
+                                    placeholder="e.g. How do I request a viewing?"
                                     value={message}
                                     onChange={(e) =>
                                         setMessage(e.target.value)
@@ -92,8 +95,8 @@ function AIAssistant() {
                                 >
 
                                     {loading
-                                        ? "Searching..."
-                                        : "Search"
+                                        ? "Thinking..."
+                                        : "Ask"
                                     }
 
                                 </button>
@@ -206,6 +209,7 @@ function AIAssistant() {
 
                 {!loading &&
                     answer &&
+                    searchPerformed &&
                     properties.length === 0 && (
 
                     <div className="text-center py-5">
