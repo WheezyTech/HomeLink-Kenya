@@ -16,8 +16,9 @@ After publishing a release, its APK can be downloaded from `https://github.com/W
 
 - Deploy the Django API to a publicly reachable HTTPS address before building the APK.
 - For workflow builds, provide the URL in the manual workflow input or configure the repository Actions variable `API_BASE_URL`. The URL must end in `/api/`, for example `https://api.example.com/api/`.
-- Allow the Capacitor Android WebView origin `https://localhost` in Django's CORS settings. It is included in this project's `CORS_ALLOWED_ORIGINS`.
-- Keep `VITE_API_BASE_URL` set to the deployed URL when building the Android app. Local web development defaults to `http://127.0.0.1:8000/api/`.
+- Allow the Capacitor Android WebView origin `https://localhost` in Django's `CORS_ALLOWED_ORIGINS`.
+- Set the production frontend build variable `VITE_API_BASE_URL` to the public API URL ending in `/api/`, for example `https://api.homelink-kenya.co.ke/api/`. The matching example is in `.env.production.example`.
+- Local web development uses `.env.example` or defaults to `http://127.0.0.1:8000/api/`.
 
 ## Local development
 
