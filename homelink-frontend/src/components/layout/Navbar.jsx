@@ -94,7 +94,11 @@ function Navbar() {
                     className="navbar-brand fw-bold fs-2 text-primary"
                     to="/"
                 >
-                    🏠 HomeLink Kenya
+                    <img
+                        src="/homelink-kenya-brand.png"
+                        alt="HomeLink Kenya"
+                        className="navbar-brand-logo"
+                    />
                 </Link>
 
 

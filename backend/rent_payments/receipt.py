@@ -1,7 +1,9 @@
 from io import BytesIO
+from pathlib import Path
 
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.units import mm
+from reportlab.lib.utils import ImageReader
 from reportlab.pdfgen import canvas
 
 
@@ -19,27 +21,26 @@ def generate_rent_receipt(rent):
     # HEADER
     # =========================
 
-    pdf.setFont(
-        "Helvetica-Bold",
-        20,
+    logo_path = (
+        Path(__file__).resolve().parents[2]
+        / "homelink-frontend"
+        / "public"
+        / "homelink-kenya-brand.png"
     )
+    if logo_path.is_file():
+        pdf.drawImage(
+            ImageReader(str(logo_path)),
+            25 * mm,
+            height - 55 * mm,
+            width=38 * mm,
+            height=38 * mm,
+            preserveAspectRatio=True,
+            anchor="c",
+            mask="auto",
+        )
 
-    pdf.drawString(
-        25 * mm,
-        height - 30 * mm,
-        "HomeLink Kenya",
-    )
-
-    pdf.setFont(
-        "Helvetica",
-        11,
-    )
-
-    pdf.drawString(
-        25 * mm,
-        height - 38 * mm,
-        "RENT PAYMENT RECEIPT",
-    )
+    pdf.setFont("Helvetica-Bold", 11)
+    pdf.drawString(70 * mm, height - 34 * mm, "RENT PAYMENT RECEIPT")
 
     # =========================
     # RECEIPT INFORMATION

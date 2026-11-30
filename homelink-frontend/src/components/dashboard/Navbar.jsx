@@ -8,7 +8,11 @@ function Navbar() {
             <div className="container-fluid">
 
                 <Link className="navbar-brand logo" to="/">
-                    Home<span>Link</span>
+                    <img
+                        src="/homelink-kenya-brand.png"
+                        alt="HomeLink Kenya"
+                        className="navbar-brand-logo"
+                    />
                 </Link>
 
                 <form className="d-flex w-50">
