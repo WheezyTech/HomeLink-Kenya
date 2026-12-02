@@ -1,0 +1,4 @@
+﻿User-agent: *
+Allow: /
+
+Sitemap: https://homelink-kenya.co.ke/sitemap.xml
